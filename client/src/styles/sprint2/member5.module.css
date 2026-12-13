@@ -23,6 +23,21 @@
 
 .layout { display: grid; gap: 1.25rem; }
 .entries { display: grid; gap: 1.5rem; min-width: 0; }
+.tripCheck { padding: .9rem 1rem; }
+.tripCheckHeader { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.tripCheckHeader .groupNote { margin-bottom: 0; }
+.tripCheckBody { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid var(--border); }
+.tripDateFields { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); max-width: 640px; }
+.tripDateFields label { display: grid; gap: .3rem; font-weight: 600; }
+.tripDateFields input { min-width: 0; width: 100%; }
+.tripCheckNote { margin: .6rem 0 .75rem; }
+.tripResults { margin-top: 1rem; }
+.tripResultsTitle { margin: 0 0 .6rem; }
+.tripResultList { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border); }
+.tripResult { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; padding: .75rem 0; border-bottom: 1px solid var(--border); }
+.tripResultText { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; min-width: 0; }
+.tripResultText > strong { overflow-wrap: anywhere; }
+.tripResultText > :global(.alert) { flex-basis: 100%; margin: 0; }
 @media (min-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
   .summary { grid-column: 2; grid-row: 1; position: sticky; top: 4.5rem; }

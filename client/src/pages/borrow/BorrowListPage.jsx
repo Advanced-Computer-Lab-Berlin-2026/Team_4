@@ -14,6 +14,7 @@ import { formatMoney } from '../../utils/format';
 import Spinner from '../../components/common/Spinner';
 import Alert from '../../components/common/Alert';
 import BorrowListEntry from '../../components/sprint2/m5/BorrowListEntry';
+import TripDateCheck from '../../components/sprint2/m5/TripDateCheck';
 import { showDay, showRange } from '../../components/sprint2/m5/borrowDates';
 import s from '../../styles/sprint2/member5.module.css';
 
@@ -218,6 +219,7 @@ export default function BorrowListPage() {
           </aside>
 
           <div className={s.entries}>
+            <TripDateCheck entries={list.entries.filter((entry) => entry.item)} onSave={onSave} busy={!!busy.id || !!editingId} />
             {trip.problems.length > 0 && (
               <section aria-labelledby="borrow-attention-title">
                 <h2 id="borrow-attention-title" className={s.groupTitle}>Needs attention</h2>

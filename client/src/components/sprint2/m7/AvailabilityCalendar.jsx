@@ -1,12 +1,14 @@
 // AvailabilityCalendar - Owner: Member 7 - Req 43
 // Month calendar of one item: booked / on-hold days + pickup/return range selection.
-// Props: { itemId, value: { start, end }, onChange({ start, end }), onAvailabilityChange(true | false | null) }
+// Props: { itemId, value: { start, end }, onChange({ start, end }), onAvailabilityChange(true | false | null), maxBorrowDays? }
 // Accessible: real table/buttons, arrow-key navigation, state in text (aria-label + legend), not colour only.
+// Sprint 3 Feature 1: when the selection clashes, NextDates offers later ranges of the same length.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getAvailability } from '../../../api/catalog.api';
 import { getErrorMessage } from '../../../api/axios';
 import Alert from '../../common/Alert';
 import Spinner from '../../common/Spinner';
+import NextDates from './NextDates';
 import styles from '../../../styles/sprint2/member7.module.css';
 import {
   addDays, daysBetween, daysInMonth, dayToMonth, formatDay, formatDayLong, formatMonth,
@@ -16,7 +18,7 @@ import {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MAX_MONTHS_AHEAD = 12;
 
-export default function AvailabilityCalendar({ itemId, value, onChange, onAvailabilityChange, refreshKey = 0 }) {
+export default function AvailabilityCalendar({ itemId, value, onChange, onAvailabilityChange, refreshKey: outerKey = 0, maxBorrowDays }) {
   const start = value?.start || '';
   const end = value?.end || '';
   const today = todayDay();
@@ -26,9 +28,11 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
   const [data, setData] = useState(null); // { itemId, from, to, booked }
   const [error, setError] = useState('');
   const [focusDay, setFocusDay] = useState(start || today);
+  const [recheck, setRecheck] = useState(0); // bumped when a suggested range is chosen, to reload before Reserve shows
   const dataRef = useRef(null);
   const gridRef = useRef(null);
   const keyNav = useRef(false);
+  const refreshKey = `${outerKey}:${recheck}`;
 
   const first = monthFirst(month);
   const nextFirst = monthFirst(shiftMonth(month, 1));
@@ -94,6 +98,14 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
     if (day < today) return;
     if (!start || end || day <= start) onChange?.({ start: day, end: '' });
     else onChange?.({ start, end: day });
+  };
+
+  // A suggested range: show its month, select it, and check availability again before Reserve is offered.
+  const chooseSuggestion = (range) => {
+    setMonth(dayToMonth(range.start));
+    setFocusDay(range.start);
+    setRecheck((k) => k + 1);
+    onChange?.(range);
   };
 
   const onKeyDown = (e, day) => {
@@ -201,6 +213,10 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
         {start && end && `Selected: ${formatDay(start)} to ${formatDay(end)}.`}
         {start && <> <button type="button" className="btn btn-link" onClick={() => onChange?.({ start: '', end: '' })}>Clear dates</button></>}
       </p>
+
+      {available === false && (
+        <NextDates key={itemId} itemId={itemId} start={start} end={end} maxBorrowDays={maxBorrowDays} onChoose={chooseSuggestion} />
+      )}
     </div>
   );
 }

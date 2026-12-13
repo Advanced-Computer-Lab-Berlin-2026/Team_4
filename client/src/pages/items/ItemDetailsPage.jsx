@@ -114,7 +114,8 @@ export default function ItemDetailsPage() {
             <section className={styles.availability} aria-labelledby="availability-heading">
               <h2 id="availability-heading">Availability</h2>
               <AvailabilityCalendar key={item._id} itemId={item._id} value={range} onChange={setRange}
-                onAvailabilityChange={onAvailabilityChange} refreshKey={calendarVersion} />
+                onAvailabilityChange={onAvailabilityChange} refreshKey={calendarVersion}
+                maxBorrowDays={item.rules?.maxBorrowDays} />
 
               {hasRange && available === true && (
                 <div className={styles.statusBlock}>

@@ -5,15 +5,15 @@ import { getErrorMessage, getFieldErrors } from '../../../api/axios';
 import { setPickup, setRules } from '../../../api/itemPolicies.api';
 import Alert from '../../common/Alert';
 import FormField from '../../common/FormField';
+import useFeedback from '../../feedback/useFeedback';
 import ItemDeliverySettings from '../../sprint2/m6/ItemDeliverySettings';
+import CopyPickup, { pickupFrom } from './CopyPickup';
 
 const fieldErrorMap = (err) =>
     Object.fromEntries(getFieldErrors(err).map((fieldError) => [fieldError.field, fieldError.message]));
 
-const pickupFrom = (item) => ({
-  location: item?.pickup?.location || '',
-  instructions: item?.pickup?.instructions || '',
-});
+const samePickup = (first, second) =>
+  first.location === second.location && first.instructions === second.instructions;
 
 const rulesFrom = (item) => ({
   maxBorrowDays: item?.rules?.maxBorrowDays ?? '',
@@ -30,7 +30,9 @@ export default function ItemPickupRulesTab({ item, onSaved }) {
 }
 
 function ItemPickupRulesForm({ item, onSaved }) {
+  const { confirm } = useFeedback();
   const [pickup, setPickupForm] = useState(() => pickupFrom(item));
+  const [previousPickup, setPreviousPickup] = useState(null);
   const [rules, setRulesForm] = useState(() => rulesFrom(item));
   const [pickupError, setPickupError] = useState('');
   const [rulesError, setRulesError] = useState('');
@@ -41,6 +43,34 @@ function ItemPickupRulesForm({ item, onSaved }) {
   const [saving, setSaving] = useState('');
 
   const savingRef = useRef(false);
+  const savedPickup = useRef(pickup);
+
+  const replacePickupDraft = (draft) => {
+    setPickupForm(draft);
+    setPickupError('');
+    setPickupFields({});
+    setPickupSuccess('');
+  };
+
+  const applyPickup = async (preview) => {
+    if (savingRef.current || samePickup(pickup, preview)) return;
+    if (!samePickup(pickup, savedPickup.current)) {
+      const accepted = await confirm({
+        title: 'Replace unsaved pickup details?',
+        description: 'This will replace the pickup location and instructions in your draft.',
+        confirmLabel: 'Replace draft',
+      });
+      if (!accepted || savingRef.current) return;
+    }
+    setPreviousPickup(pickup);
+    replacePickupDraft(preview);
+  };
+
+  const undoPickup = () => {
+    if (savingRef.current) return;
+    replacePickupDraft(previousPickup);
+    setPreviousPickup(null);
+  };
 
   const savePickup = async (event) => {
     event.preventDefault();
@@ -52,7 +82,9 @@ function ItemPickupRulesForm({ item, onSaved }) {
     setPickupSuccess('');
     try {
       const data = await setPickup(item._id, pickup);
-      setPickupForm(pickupFrom(data.item));
+      savedPickup.current = pickupFrom(data.item);
+      setPickupForm(savedPickup.current);
+      setPreviousPickup(null);
       onSaved?.(data.item);
       setPickupSuccess('Pickup details saved.');
     } catch (err) {
@@ -98,6 +130,15 @@ function ItemPickupRulesForm({ item, onSaved }) {
             <p className="muted">Tell borrowers where to collect this item and what to know before arriving.</p>
             <Alert variant="error">{pickupError}</Alert>
             <Alert variant="success">{pickupSuccess}</Alert>
+            <CopyPickup itemId={item._id} disabled={!!saving} onApply={applyPickup} />
+            {previousPickup && (
+              <div className="copy-pickup-undo row">
+                <span role="status">Pickup details copied to the draft.</span>
+                <button className="btn btn-secondary btn-small" type="button" disabled={!!saving} onClick={undoPickup}>
+                  Undo
+                </button>
+              </div>
+            )}
             <FormField label="Pickup location" error={pickupFields.location}>
               <input
                   disabled={!!saving}

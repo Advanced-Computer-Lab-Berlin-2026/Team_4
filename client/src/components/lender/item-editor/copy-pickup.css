@@ -1,0 +1,13 @@
+.copy-pickup { margin-bottom: 1rem; }
+.copy-pickup-panel { margin-top: .75rem; }
+.copy-pickup-preview {
+  margin-bottom: .75rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.copy-pickup-preview p { margin: .25rem 0 0; }
+.copy-pickup-undo { margin-bottom: 1rem; }

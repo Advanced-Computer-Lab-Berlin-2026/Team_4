@@ -1,24 +1,25 @@
-import { showDay, todayUtc } from '../m5/borrowDates';
+import { isDay, showDay, todayUtc } from '../m5/borrowDates';
 import { downloadReturnIcs } from '../../../utils/returnCalendar';
 
-const HIDDEN_STATUSES = ['cancelled', 'completed'];
+const EXPORT_STATUSES = ['confirmed', 'active'];
 
 export default function AddReturnToCalendar({ reservation }) {
-  if (!reservation || HIDDEN_STATUSES.includes(reservation.status)) return null;
-  if (typeof reservation.endDate !== 'string' || reservation.flags?.pickupMissed || reservation.endDate.slice(0, 10) < todayUtc()) return null;
+  if (reservation?.role !== 'borrower' || !EXPORT_STATUSES.includes(reservation.status)) return null;
+  const { endDate } = reservation;
+  if (!isDay(endDate) || endDate < todayUtc() || reservation.flags?.pickupMissed) return null;
 
   const itemTitle = reservation.item?.title || 'Unavailable item';
   return (
     <div>
       <h4>Add return to calendar</h4>
-      <p>Due {showDay(reservation.endDate)}</p>
+      <p>Due {showDay(endDate)}</p>
       <button
         type="button"
         className="btn"
         onClick={() => downloadReturnIcs({
           reservationId: reservation._id,
           itemTitle,
-          endDate: reservation.endDate,
+          endDate,
         })}
       >
         Download .ics

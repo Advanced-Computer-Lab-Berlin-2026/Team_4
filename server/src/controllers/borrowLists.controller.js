@@ -18,8 +18,8 @@ exports.addEntry = asyncHandler(async (req, res) => {
 
 /** PATCH /api/borrow-lists/mine/entries/:entryId - Req 48 - { startDate, endDate } */
 exports.updateEntryDates = asyncHandler(async (req, res) => {
-  const { startDate, endDate } = req.body;
-  res.json({ borrowList: await borrowList.updateEntryDates(req.user, req.params.entryId, { startDate, endDate }) });
+  const { startDate, endDate, requireAvailable } = req.body;
+  res.json({ borrowList: await borrowList.updateEntryDates(req.user, req.params.entryId, { startDate, endDate, requireAvailable }) });
 });
 
 /** DELETE /api/borrow-lists/mine/entries/:entryId - Req 47 */

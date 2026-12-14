@@ -5,6 +5,8 @@ import Alert from '../../common/Alert';
 import { checkDates, showRange } from './borrowDates';
 import s from '../../../styles/sprint2/member5.module.css';
 
+// Changing dates cannot resolve these borrow-list problems.
+const needsDifferentItem = ({ problem }) => problem === 'unavailable' || problem === 'trust_too_low';
 const overlaps = (block, startDate, endDate) => block.start < endDate && block.end > startDate;
 
 export default function TripDateCheck({ entries, onSave, busy = false }) {
@@ -13,7 +15,6 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
   const [dateErrors, setDateErrors] = useState({});
   const [results, setResults] = useState(null);
   const [checking, setChecking] = useState(false);
-  const [saved, setSaved] = useState({});
   const [saveErrors, setSaveErrors] = useState({});
   const requestId = useRef(0);
 
@@ -23,7 +24,6 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
     setDates(next);
     setDateErrors({});
     setResults(null);
-    setSaved({});
     setSaveErrors({});
     requestId.current += 1;
     setChecking(false);
@@ -34,12 +34,12 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
     const errors = checkDates(dates);
     setDateErrors(errors);
     setResults(null);
-    setSaved({});
     setSaveErrors({});
     if (Object.keys(errors).length) return;
 
     const id = ++requestId.current;
-    const validEntries = entries.filter((entry) => entry.item && !Object.keys(checkDates(dates, entry.item.maxBorrowDays)).length);
+    const validEntries = entries.filter((entry) => entry.item && !needsDifferentItem(entry)
+      && !Object.keys(checkDates(dates, entry.item.maxBorrowDays)).length);
     const itemIds = [...new Set(validEntries.map((entry) => String(entry.item._id)))];
     setChecking(true);
     try {
@@ -59,12 +59,14 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
   };
 
   const saveDates = async (entry) => {
-    setSaveErrors((current) => ({ ...current, [entry._id]: '' }));
+    const id = requestId.current;
+    setSaveErrors((current) => ({ ...current, [entry._id]: null }));
     try {
-      await onSave(entry, dates);
-      setSaved((current) => ({ ...current, [entry._id]: true }));
+      await onSave(entry, dates, { requireAvailable: true });
     } catch (error) {
-      setSaveErrors((current) => ({ ...current, [entry._id]: getErrorMessage(error) }));
+      if (requestId.current !== id) return;
+      const failure = { message: getErrorMessage(error), conflict: error?.response?.status === 409 };
+      setSaveErrors((current) => ({ ...current, [entry._id]: failure }));
     }
   };
 
@@ -101,7 +103,7 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
                 {dateErrors.endDate && <span id="trip-end-error" className="field-error">{dateErrors.endDate}</span>}
               </label>
             </div>
-            <p className={`muted ${s.tripCheckNote}`}>The return date is exclusive for availability; the item is available again on that day.</p>
+            <p className={`muted ${s.tripCheckNote}`}>The return day is excluded from the availability check.</p>
             <button type="submit" className="btn" disabled={checking}>{checking ? 'Checking dates...' : 'Preview availability'}</button>
           </form>
 
@@ -112,13 +114,23 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
                 {entries.filter((entry) => entry.item).map((entry) => {
                   const errors = checkDates(dates, entry.item.maxBorrowDays);
                   const outcome = results[String(entry.item._id)];
+                  const failure = saveErrors[entry._id];
+                  const matchesSavedDates = entry.startDate === dates.startDate && entry.endDate === dates.endDate;
                   let label = 'Available';
                   let tone = 'green';
                   let detail = '';
-                  if (Object.keys(errors).length) {
+                  if (needsDifferentItem(entry)) {
+                    label = 'Cannot borrow';
+                    tone = 'red';
+                    detail = entry.problemMessage;
+                  } else if (Object.keys(errors).length) {
                     label = 'Date limit';
                     tone = 'amber';
                     detail = errors.endDate || errors.startDate;
+                  } else if (failure?.conflict || (matchesSavedDates && entry.problem === 'booked')) {
+                    label = 'Availability changed';
+                    tone = 'red';
+                    detail = failure?.conflict ? '' : entry.problemMessage;
                   } else if (outcome?.error || !outcome) {
                     label = 'Availability unknown';
                     tone = 'amber';
@@ -126,23 +138,27 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
                   } else {
                     const conflicts = outcome.booked.filter((block) => overlaps(block, dates.startDate, dates.endDate));
                     if (conflicts.length) {
-                      const held = conflicts.some((block) => block.type === 'held');
-                      label = held ? 'On hold' : 'Booked';
+                      const booked = conflicts.some((block) => block.type === 'booked');
+                      label = booked ? 'Booked' : 'On hold';
                       tone = 'red';
                       detail = 'Choose a different date range for this item.';
                     }
                   }
-                  const canSave = label === 'Available' && !saved[entry._id];
+                  const datesSaved = label === 'Available' && matchesSavedDates;
+                  const canSave = label === 'Available' && !datesSaved;
                   return (
-                    <li key={entry._id} className={s.tripResult}>
+                    <li key={entry._id} className={s.tripResult} tabIndex={-1}>
                       <div className={s.tripResultText}>
                         <strong>{entry.item.title}</strong>
-                        <span className={`badge badge-${tone} ${s.badge}`}>{saved[entry._id] ? 'Dates saved' : label}</span>
+                        <span className={`badge badge-${tone} ${s.badge}`}>{datesSaved ? 'Dates saved' : label}</span>
                         {detail && <span className="muted">{detail}</span>}
-                        {saveErrors[entry._id] && <Alert variant="error">{saveErrors[entry._id]}</Alert>}
+                        {failure && <Alert variant="error">{failure.message}</Alert>}
                       </div>
                       {canSave && (
-                        <button type="button" className="btn btn-secondary" disabled={busy || checking} onClick={() => saveDates(entry)}>
+                        <button type="button" className="btn btn-secondary" disabled={busy || checking} onClick={(event) => {
+                          event.currentTarget.closest('li')?.focus();
+                          saveDates(entry);
+                        }}>
                           Use dates
                         </button>
                       )}
@@ -150,7 +166,7 @@ export default function TripDateCheck({ entries, onSave, busy = false }) {
                   );
                 })}
               </ul>
-              <p className={`muted ${s.tripCheckNote}`}>Previewing does not change your borrow list. Save available items one at a time; blocked items remain editable.</p>
+              <p className={`muted ${s.tripCheckNote}`}>Apply the previewed dates one item at a time.</p>
             </div>
           )}
         </div>

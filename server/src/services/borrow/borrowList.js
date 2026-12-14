@@ -131,8 +131,8 @@ const toEntryDto = (entry, item, context) => {
 };
 
 /**
- * True when the entry's dates overlap someone else's booking or hold, by Member 1's rules (same statuses, same
- * half-open overlap). My own temporary holds (a checkout of this list still being paid) don't count against me.
+ * True when the entry's dates overlap a booking or an active hold (half-open range).
+ * Pass a borrower ID when checking a draft to exclude their existing checkout holds.
  */
 async function isBooked(entry, userId) {
   const range = { startDate: new Date(entry.startDate), endDate: new Date(entry.endDate) };
@@ -140,7 +140,7 @@ async function isBooked(entry, userId) {
   const common = { item: entry.item, ...overlapFilter(range) };
   const [booking, hold] = await Promise.all([
     Reservation.exists({ ...common, status: { $in: BLOCKING_STATUSES } }),
-    ReservationHold.exists({ ...common, expiresAt: { $gt: new Date() }, borrower: { $ne: userId } }),
+    ReservationHold.exists({ ...common, expiresAt: { $gt: new Date() }, ...(userId && { borrower: { $ne: userId } }) }),
   ]);
   return !!(booking || hold);
 }
@@ -227,12 +227,15 @@ async function addEntry(user, { itemId, startDate, endDate }) {
   throw ApiError.conflict('Your borrow list changed. Please try again.');
 }
 
-/** Req 48: change one entry's dates (same rules as adding). */
-async function updateEntryDates(user, entryId, { startDate, endDate }) {
+/** Req 48: change one entry's dates. Trip previews can request a fresh availability check. */
+async function updateEntryDates(user, entryId, { startDate, endDate, requireAvailable = false }) {
   const list = await BorrowList.findOne({ user: user._id, 'entries._id': entryId }, { 'entries.$': 1 }).lean();
   if (!list) throw ApiError.notFound('This item is not in your borrow list');
   const item = await loadBorrowableItem(user, list.entries[0].item);
   const { start, end } = checkDates(item, startDate, endDate);
+  if (requireAvailable && await isBooked({ item: item._id, startDate: start, endDate: end })) {
+    throw ApiError.conflict('These dates are no longer available. Preview again or choose different dates.');
+  }
   const res = await BorrowList.updateOne(
     { user: user._id, 'entries._id': entryId },
     { $set: { 'entries.$.startDate': start, 'entries.$.endDate': end } },

@@ -78,7 +78,7 @@ it('previews trip availability without writing, applies half-open overlap and sa
       : [{ start: futureDay(11), end: futureDay(13), type: 'held' }],
   }));
   const onSave = vi.fn().mockRejectedValueOnce(new Error('Those dates are no longer available.')).mockResolvedValueOnce(undefined);
-  render(<TripDateCheck entries={entries} onSave={onSave} />);
+  const { rerender } = render(<TripDateCheck entries={entries} onSave={onSave} />);
 
   fireEvent.click(screen.getByRole('button', { name: 'Check trip dates' }));
   fireEvent.change(screen.getByLabelText('Pickup date'), { target: { value: startDate } });
@@ -96,8 +96,59 @@ it('previews trip availability without writing, applies half-open overlap and sa
   expect(await screen.findByText('Those dates are no longer available.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Use dates' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Use dates' }));
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith(entries[0], { startDate, endDate }));
-  expect(await screen.findByText('Dates saved')).toBeTruthy();
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(entries[0], { startDate, endDate }, { requireAvailable: true }));
+  rerender(<TripDateCheck entries={[{ ...entries[0], startDate, endDate }, ...entries.slice(1)]} onSave={onSave} />);
+  expect(screen.getByText('Dates saved')).toBeTruthy();
+
+  rerender(<TripDateCheck entries={entries} onSave={onSave} />);
+  expect(screen.queryByText('Dates saved')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Use dates' })).toBeTruthy();
+});
+
+it('ignores a save error after the borrower starts a different preview', async () => {
+  const entries = [
+    { _id: 'drill-row', item: { _id: 'drill', title: 'Drill' } },
+    { _id: 'saw-row', item: { _id: 'saw', title: 'Saw' } },
+  ];
+  let rejectOldSave;
+  const onSave = vi.fn(() => new Promise((_, reject) => { rejectOldSave = reject; }));
+  getAvailability.mockResolvedValue({ booked: [] });
+  render(<TripDateCheck entries={entries} onSave={onSave} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Check trip dates' }));
+
+  const preview = (start, end) => {
+    fireEvent.change(screen.getByLabelText('Pickup date'), { target: { value: futureDay(start) } });
+    fireEvent.change(screen.getByLabelText('Return date'), { target: { value: futureDay(end) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview availability' }));
+  };
+  preview(10, 12);
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Use dates' }))[0]);
+  preview(15, 17);
+  await screen.findAllByRole('button', { name: 'Use dates' });
+
+  await act(async () => rejectOldSave(Object.assign(new Error('Old preview was booked'), { response: { status: 409 } })));
+  expect(screen.queryByText('Old preview was booked')).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Use dates' })).toHaveLength(2);
+});
+
+it('skips unavailable tools and prioritizes confirmed bookings over holds', async () => {
+  const entries = [
+    { _id: 'drill-row', item: { _id: 'drill', title: 'Drill' }, problem: 'trust_too_low', problemMessage: 'Trust score too low' },
+    { _id: 'saw-row', item: { _id: 'saw', title: 'Saw' } },
+  ];
+  getAvailability.mockResolvedValue({ booked: [
+    { start: futureDay(10), end: futureDay(11), type: 'booked' },
+    { start: futureDay(11), end: futureDay(12), type: 'held' },
+  ] });
+  render(<TripDateCheck entries={entries} onSave={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Check trip dates' }));
+  fireEvent.change(screen.getByLabelText('Pickup date'), { target: { value: futureDay(10) } });
+  fireEvent.change(screen.getByLabelText('Return date'), { target: { value: futureDay(12) } });
+  fireEvent.click(screen.getByRole('button', { name: 'Preview availability' }));
+  expect(await screen.findByText('Trust score too low')).toBeTruthy();
+  expect(screen.getByText('Booked')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Use dates' })).toBeNull();
+  expect(getAvailability).toHaveBeenCalledTimes(1);
 });
 
 it('shows availability failures as unknown and ignores a response for an outdated date range', async () => {
@@ -174,7 +225,7 @@ it('integrates the preview with the borrow list and changes saved dates only aft
   const drill = screen.getByRole('article', { name: 'Cordless drill' });
   expect(drill.textContent).toContain(`${showRange(oldStart, oldEnd)} · 2 days`);
   fireEvent.click(within(screen.getByRole('region', { name: 'Trip date check' })).getAllByRole('button', { name: 'Use dates' })[0]);
-  await waitFor(() => expect(updateBorrowListEntry).toHaveBeenCalledWith('entry-drill', { startDate: proposedStart, endDate: proposedEnd }));
+  await waitFor(() => expect(updateBorrowListEntry).toHaveBeenCalledWith('entry-drill', { startDate: proposedStart, endDate: proposedEnd, requireAvailable: true }));
   await waitFor(() => expect(screen.getByRole('article', { name: 'Cordless drill' }).textContent).toContain(`${showRange(proposedStart, proposedEnd)} · 2 days`));
 });
 

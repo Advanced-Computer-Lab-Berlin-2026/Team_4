@@ -98,6 +98,35 @@ test('borrow list: the end date is the return day; limits and refusals', async (
   assert.equal(list.body.borrowList.entries.find((e) => e.item._id === ladder.id).problem, 'unavailable');
 });
 
+test('trip preview save keeps the old draft dates if a booking appeared', async () => {
+  const member = await user('trip_preview_member');
+  const drill = await item('Trip date check drill');
+  const basePath = '/api/borrow-lists/mine';
+  const original = { startDate: ymd(1), endDate: ymd(3) };
+  const proposal = { startDate: ymd(10), endDate: ymd(12) };
+  const added = await request('POST', basePath + '/entries', member, { itemId: drill.id, ...original });
+  assert.equal(added.status, 201);
+  const entryPath = basePath + '/entries/' + added.body.borrowList.entries[0]._id;
+
+  await booking(drill, 'confirmed', 10, 12, { borrower: other.id });
+  const strict = await request('PATCH', entryPath, member, { ...proposal, requireAvailable: true });
+  assert.equal(strict.status, 409);
+  assert.match(strict.body.message, /no longer available/);
+  const current = (await request('GET', basePath, member)).body.borrowList.entries[0];
+  assert.equal(current.startDate, original.startDate);
+  assert.equal(current.endDate, original.endDate);
+
+  const manual = await request('PATCH', entryPath, member, proposal);
+  assert.equal(manual.status, 200);
+  assert.equal(manual.body.borrowList.entries[0].problem, 'booked');
+
+  const afterReturn = await request('PATCH', entryPath, member, {
+    startDate: ymd(12), endDate: ymd(14), requireAvailable: true,
+  });
+  assert.equal(afterReturn.status, 200);
+  assert.equal(afterReturn.body.borrowList.entries[0].problem, null);
+});
+
 test('borrow-list estimates use the same category and membership pricing as pickup checkout', async () => {
   const plus = await MembershipTier.create({ name: 'Plus', annualFee: 150, depositDiscountPercent: 10, waitlistPriority: 2 });
   const member = await user('checkout_estimate');

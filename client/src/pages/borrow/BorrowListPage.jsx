@@ -64,11 +64,12 @@ export default function BorrowListPage() {
   // The entry was removed somewhere else (another tab or device): show what the list really holds now.
   const refreshIfGone = (err) => { if (err?.response?.status === 404) { setEditingId(''); load(); } };
 
-  const onSave = async (entry, dates) => {
+  const onSave = async (entry, dates, { requireAvailable = false } = {}) => {
     setMessage({ variant: '', text: '' });
     setBusy({ id: entry._id, action: 'save' });
     try {
-      const { borrowList } = await updateBorrowListEntry(entry._id, dates);
+      const update = requireAvailable ? { ...dates, requireAvailable } : dates;
+      const { borrowList } = await updateBorrowListEntry(entry._id, update);
       setList(borrowList);
       setEditingId('');
       toast(`"${titleOf(entry)}" is now ${showRange(dates.startDate, dates.endDate)}.`);

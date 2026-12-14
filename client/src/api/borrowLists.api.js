@@ -8,7 +8,7 @@ export const getMyBorrowList = () => api.get('/borrow-lists/mine').then((r) => r
 /** POST /api/borrow-lists/mine/entries - Req 46 - Add an item: { itemId, startDate, endDate } (YYYY-MM-DD) */
 export const addBorrowListEntry = (data) => api.post('/borrow-lists/mine/entries', data).then((r) => r.data);
 
-/** PATCH /api/borrow-lists/mine/entries/:entryId - Req 48 - Change one entry's dates: { startDate, endDate } */
+/** PATCH /api/borrow-lists/mine/entries/:entryId - Req 48 - Change one entry's dates: { startDate, endDate, requireAvailable? } */
 export const updateBorrowListEntry = (entryId, data) => api.patch(`/borrow-lists/mine/entries/${entryId}`, data).then((r) => r.data);
 
 /** DELETE /api/borrow-lists/mine/entries/:entryId - Req 47 - Remove one entry */

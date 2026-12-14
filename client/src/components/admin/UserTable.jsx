@@ -1,9 +1,10 @@
 import StatusBadge from '../common/StatusBadge';
+import './user-table.css';
 
 export default function UserTable({ users, onToggleStatus, onDelete, onViewDetails, busy = false, currentUserId }) {
   return (
-    <div className="card table-wrap">
-      <table aria-label="Users">
+    <div className="card table-wrap" role="region" aria-label="Registered users" tabIndex={0}>
+      <table className="admin-user-table" aria-label="Users">
         <thead>
           <tr>
             <th scope="col">Name</th>
@@ -19,12 +20,12 @@ export default function UserTable({ users, onToggleStatus, onDelete, onViewDetai
           {users.length === 0 && <tr><td colSpan={7}>No users found.</td></tr>}
           {users.map((user) => (
             <tr key={user._id}>
-              <td><strong>{user.name}</strong></td>
-              <td>{user.username}</td>
-              <td>{user.email}</td>
-              <td>{user.role}</td>
-              <td><StatusBadge status={user.lenderStatus || 'Standard'} /></td>
-              <td><StatusBadge status={user.status || 'active'} /></td>
+              <td className="admin-user-name"><strong>{user.name}</strong></td>
+              <td className="admin-user-username">{user.username}</td>
+              <td className="admin-user-email">{user.email}</td>
+              <td className="admin-user-role">{user.role}</td>
+              <td className="admin-user-status"><StatusBadge status={user.lenderStatus || 'Standard'} /></td>
+              <td className="admin-user-status"><StatusBadge status={user.status || 'active'} /></td>
               <td>
                 <div className="admin-user-actions">
                   <button type="button" className="btn btn-small btn-secondary" disabled={busy} onClick={() => onViewDetails(user)}>View</button>

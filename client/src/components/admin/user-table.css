@@ -1,0 +1,28 @@
+.admin-user-table {
+  overflow-wrap: normal;
+}
+
+.admin-user-table .admin-user-name,
+.admin-user-table .admin-user-username,
+.admin-user-table .admin-user-email {
+  overflow-wrap: anywhere;
+}
+
+.admin-user-table .admin-user-name { min-width: 8rem; }
+.admin-user-table .admin-user-username { min-width: 9.5rem; }
+.admin-user-table .admin-user-email { min-width: 17rem; }
+
+.admin-user-table .admin-user-role,
+.admin-user-table .admin-user-status {
+  white-space: nowrap;
+}
+
+.admin-user-table .admin-user-actions {
+  flex-wrap: wrap;
+  min-width: 9.5rem;
+}
+
+.admin-user-table .admin-user-actions > .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

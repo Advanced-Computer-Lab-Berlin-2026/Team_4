@@ -1,6 +1,6 @@
 // ItemPickupRulesTab - Owner: Member 6 - Requirements: 30, 31
 // Props: { item, onSaved } - pickup location/instructions + borrowing rules
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getErrorMessage, getFieldErrors } from '../../../api/axios';
 import { setPickup, setRules } from '../../../api/itemPolicies.api';
 import Alert from '../../common/Alert';
@@ -32,7 +32,7 @@ export default function ItemPickupRulesTab({ item, onSaved }) {
 function ItemPickupRulesForm({ item, onSaved }) {
   const { confirm } = useFeedback();
   const [pickup, setPickupForm] = useState(() => pickupFrom(item));
-  const [previousPickup, setPreviousPickup] = useState(null);
+  const [pickupCopy, setPickupCopy] = useState(null);
   const [rules, setRulesForm] = useState(() => rulesFrom(item));
   const [pickupError, setPickupError] = useState('');
   const [rulesError, setRulesError] = useState('');
@@ -44,6 +44,14 @@ function ItemPickupRulesForm({ item, onSaved }) {
 
   const savingRef = useRef(false);
   const savedPickup = useRef(pickup);
+  const pickupLocationRef = useRef(null);
+  const focusAfterUndo = useRef(false);
+
+  useEffect(() => {
+    if (pickupCopy || !focusAfterUndo.current) return;
+    focusAfterUndo.current = false;
+    pickupLocationRef.current?.focus();
+  }, [pickupCopy]);
 
   const replacePickupDraft = (draft) => {
     setPickupForm(draft);
@@ -62,14 +70,23 @@ function ItemPickupRulesForm({ item, onSaved }) {
       });
       if (!accepted || savingRef.current) return;
     }
-    setPreviousPickup(pickup);
+    setPickupCopy({ before: pickup, applied: preview });
     replacePickupDraft(preview);
   };
 
-  const undoPickup = () => {
-    if (savingRef.current) return;
-    replacePickupDraft(previousPickup);
-    setPreviousPickup(null);
+  const undoPickup = async () => {
+    if (savingRef.current || !pickupCopy) return;
+    if (!samePickup(pickup, pickupCopy.applied)) {
+      const accepted = await confirm({
+        title: 'Undo copy and discard newer edits?',
+        description: 'This will restore the previous pickup draft. Changes made after copying will be lost.',
+        confirmLabel: 'Undo copy',
+      });
+      if (!accepted || savingRef.current) return;
+    }
+    focusAfterUndo.current = true;
+    replacePickupDraft(pickupCopy.before);
+    setPickupCopy(null);
   };
 
   const savePickup = async (event) => {
@@ -84,7 +101,7 @@ function ItemPickupRulesForm({ item, onSaved }) {
       const data = await setPickup(item._id, pickup);
       savedPickup.current = pickupFrom(data.item);
       setPickupForm(savedPickup.current);
-      setPreviousPickup(null);
+      setPickupCopy(null);
       onSaved?.(data.item);
       setPickupSuccess('Pickup details saved.');
     } catch (err) {
@@ -131,7 +148,7 @@ function ItemPickupRulesForm({ item, onSaved }) {
             <Alert variant="error">{pickupError}</Alert>
             <Alert variant="success">{pickupSuccess}</Alert>
             <CopyPickup itemId={item._id} disabled={!!saving} onApply={applyPickup} />
-            {previousPickup && (
+            {pickupCopy && (
               <div className="copy-pickup-undo row">
                 <span role="status">Pickup details copied to the draft.</span>
                 <button className="btn btn-secondary btn-small" type="button" disabled={!!saving} onClick={undoPickup}>
@@ -141,6 +158,7 @@ function ItemPickupRulesForm({ item, onSaved }) {
             )}
             <FormField label="Pickup location" error={pickupFields.location}>
               <input
+                  ref={pickupLocationRef}
                   disabled={!!saving}
                   type="text"
                   value={pickup.location}

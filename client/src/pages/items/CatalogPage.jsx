@@ -1,7 +1,7 @@
 // CATALOG - Owner: Member 7 - Requirements: 16, 17, 18, 19, 35 (Sprint 1) + 44 (availability date filter) + Sprint 3 compare tools
 // Route: /catalog   Access: public   (already registered in src/routes/routeConfig.jsx - do NOT edit that file)
 // Filters live in the URL (?q=&category=&sort=&from=&to=&page=) so links, refresh and the back button all work.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listItems } from '../../api/catalog.api';
 import { listCategories } from '../../api/categories.api';
@@ -40,6 +40,7 @@ export default function CatalogPage() {
   const to = datesOk ? rawTo : '';
 
   const compare = useCompareSelection();
+  const headingRef = useRef(null);
   const [categories, setCategories] = useState([]);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -75,7 +76,7 @@ export default function CatalogPage() {
 
   return (
     <div className={`container ${styles.browse}`}>
-      <h1>Catalog</h1>
+      <h1 ref={headingRef} tabIndex={-1}>Catalog</h1>
 
       <section className="card catalog-filters" aria-label="Catalog filters">
         <div className="catalog-toolbar">
@@ -134,7 +135,7 @@ export default function CatalogPage() {
         )
       )}
 
-      <CompareBar compare={compare} from={from} to={to} />
+      <CompareBar compare={compare} from={from} to={to} fallbackFocusRef={headingRef} />
     </div>
   );
 }

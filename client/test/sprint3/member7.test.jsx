@@ -87,12 +87,15 @@ describe('catalog compare selection', () => {
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
-  it('Clear empties the selection', async () => {
+  it('Clear empties the selection and returns focus to the catalog', async () => {
     renderCatalog();
     await pick('Compact drill', 'Brushless drill');
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    const clear = screen.getByRole('button', { name: 'Clear' });
+    clear.focus();
+    fireEvent.click(clear);
     expect(savedIds()).toEqual([]);
     expect(screen.queryByRole('region', { name: 'Compare tools' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Catalog' }));
   });
 });
 
@@ -185,4 +188,25 @@ describe('comparison dialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(savedIds()).toEqual([ID.a, ID.b]);
   });
+});
+
+it('returns focus to the catalog when the bar is gone and the remaining tool is filtered out', async () => {
+  listItems.mockImplementation(async ({ q }) => {
+    const matches = q ? listing.filter((item) => item.title.includes(q)) : listing;
+    return { items: matches, total: matches.length, page: 1, pages: 1 };
+  });
+  renderCatalog();
+  await pick('Compact drill', 'Brushless drill');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Brushless' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Compare Compact drill' })).toBeNull());
+  await box('Brushless drill');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Compare 2 tools' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Remove Brushless drill from comparison' }));
+  expect(savedIds()).toEqual([ID.a]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close comparison' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Catalog' }));
 });

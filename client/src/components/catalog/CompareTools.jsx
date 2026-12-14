@@ -196,7 +196,7 @@ function CompareDialog({ ids, from, to, onRemove, onClose }) {
   );
 }
 
-export function CompareBar({ compare, from = '', to = '' }) {
+export function CompareBar({ compare, from = '', to = '', fallbackFocusRef }) {
   const { ids, notice, remove, clear } = compare;
   const [open, setOpen] = useState(false);
   const openButton = useRef(null);
@@ -204,12 +204,16 @@ export function CompareBar({ compare, from = '', to = '' }) {
 
   const close = useCallback(() => { restoreFocus.current = true; setOpen(false); }, []);
 
-  // after the dialog closes, keyboard focus returns to the bar (or to a selected card if the bar is gone)
+  const handleClear = () => { restoreFocus.current = true; clear(); };
+
   useEffect(() => {
     if (open || !restoreFocus.current) return;
     restoreFocus.current = false;
-    (openButton.current || document.querySelector('input[data-compare-checkbox]:checked'))?.focus();
-  });
+    const target = openButton.current
+      ?? document.querySelector('input[data-compare-checkbox]:checked')
+      ?? fallbackFocusRef?.current;
+    target?.focus();
+  }, [open, ids.length, fallbackFocusRef]);
 
   return (
     <>
@@ -220,7 +224,7 @@ export function CompareBar({ compare, from = '', to = '' }) {
           </p>
           <div className={styles.barActions}>
             <button ref={openButton} type="button" className="btn" onClick={() => setOpen(true)}>Compare {ids.length} tools</button>
-            <button type="button" className="btn btn-secondary" onClick={clear}>Clear</button>
+            <button type="button" className="btn btn-secondary" onClick={handleClear}>Clear</button>
           </div>
           <p role="status" aria-live="polite" className={notice ? styles.notice : styles.srOnly}>{notice}</p>
         </section>

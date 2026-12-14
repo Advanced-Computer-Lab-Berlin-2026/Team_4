@@ -3,6 +3,7 @@
 // deposit, what's next. Opening it remembers the list (and its filters) so the details page can link straight back.
 import { Link, useLocation } from 'react-router-dom';
 import { formatMoney } from '../../../utils/format';
+import AddReturnToCalendar from '../m8/AddReturnToCalendar';
 import { dayCount, showRange } from './borrowDates';
 import { depositText, labelsOf, nextStep, statusOf } from './reservationText';
 import s from '../../../styles/sprint2/member5.module.css';
@@ -38,6 +39,7 @@ export default function ReservationCard({ reservation: r, children }) {
             <div><dt>Deposit</dt><dd>{formatMoney(r.deposit?.amount)} <span className="muted">· {depositText(r.deposit)}</span></dd></div>
           </dl>
           {children}
+          <AddReturnToCalendar reservation={r} />
         </div>
       </article>
     </li>

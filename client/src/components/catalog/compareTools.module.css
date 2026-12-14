@@ -1,0 +1,37 @@
+/* Member 7 - Sprint 3 Feature 2 "Compare tools". Tokens only (works in light and dark themes). */
+
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- checkbox inside each catalog card ---- */
+.check { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; font-size: .9rem; font-weight: 600; color: var(--text); cursor: pointer; }
+.check input { width: 1.1rem; height: 1.1rem; margin: 0; cursor: pointer; }
+
+/* ---- sticky bar (shown from two selections) ---- */
+.bar { position: sticky; bottom: 1rem; z-index: 15; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem 1rem; margin-top: 1.5rem; padding: .85rem 1rem; background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius); box-shadow: var(--shadow-float); }
+.barText { margin: 0; min-width: 0; }
+.barText span { color: var(--muted); font-size: .9rem; }
+.barActions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.notice { flex-basis: 100%; margin: 0; padding: .5rem .75rem; border: 1px solid var(--warn-border); border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: .92rem; }
+
+/* ---- comparison dialog ---- */
+.dialog { width: min(100vw - 1.5rem, 62rem); max-height: calc(100dvh - 2rem); padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow-float); }
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: #0b1d16a6; }
+.header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 1.15rem .8rem; border-bottom: 1px solid var(--border); }
+.header h2 { margin: 0; }
+.header p { margin: .3rem 0 0; color: var(--muted); font-size: .92rem; }
+.body { padding: 1rem 1.15rem 1.2rem; overflow-y: auto; }
+.hint { margin: .9rem 0 0; color: var(--muted); }
+
+/* columns scroll sideways on small screens; the row labels stay pinned on the left */
+.tableWrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table th, .table td { min-width: 11.5rem; padding: .8rem .9rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); background: var(--surface); }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table thead th { background: var(--surface-alt); }
+.table .rowLabel, .table .corner { position: sticky; left: 0; z-index: 1; min-width: 7.5rem; max-width: 9.5rem; border-right: 1px solid var(--border); background: var(--surface-alt); font-weight: 650; }
+.table .corner { z-index: 2; }
+.rowHint { display: block; margin-top: .2rem; color: var(--muted); font-size: .8rem; font-weight: 400; }
+.toolName { display: block; margin-bottom: .55rem; font-weight: 700; overflow-wrap: anywhere; }
+.unavailable { display: block; margin-bottom: .55rem; color: var(--muted); font-size: .9rem; }
+.value { overflow-wrap: anywhere; }

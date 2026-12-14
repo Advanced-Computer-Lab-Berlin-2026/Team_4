@@ -1,4 +1,4 @@
-// CATALOG - Owner: Member 7 - Requirements: 16, 17, 18, 19, 35 (Sprint 1) + 44 (availability date filter)
+// CATALOG - Owner: Member 7 - Requirements: 16, 17, 18, 19, 35 (Sprint 1) + 44 (availability date filter) + Sprint 3 compare tools
 // Route: /catalog   Access: public   (already registered in src/routes/routeConfig.jsx - do NOT edit that file)
 // Filters live in the URL (?q=&category=&sort=&from=&to=&page=) so links, refresh and the back button all work.
 import { useEffect, useState } from 'react';
@@ -14,6 +14,7 @@ import FormField from '../../components/common/FormField';
 import ItemCard from '../../components/items/ItemCard';
 import SearchBar from '../../components/catalog/SearchBar';
 import CategoryFilter from '../../components/catalog/CategoryFilter';
+import { CompareBar, CompareCheckbox, useCompareSelection } from '../../components/catalog/CompareTools';
 import AvailabilityFilter from '../../components/sprint2/m7/AvailabilityFilter';
 import styles from '../../styles/sprint2/member7.module.css';
 import { formatDay, isDay } from '../../components/sprint2/m7/dateUtils';
@@ -38,6 +39,7 @@ export default function CatalogPage() {
   const from = datesOk ? rawFrom : '';
   const to = datesOk ? rawTo : '';
 
+  const compare = useCompareSelection();
   const [categories, setCategories] = useState([]);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -119,13 +121,20 @@ export default function CatalogPage() {
             </p>
             <div className="grid">
               {items.map((item) => (
-                <ItemCard key={item._id} item={item} to={from ? `/catalog/${item._id}?start=${from}&end=${to}` : undefined} />
+                <ItemCard
+                  key={item._id}
+                  item={item}
+                  to={from ? `/catalog/${item._id}?start=${from}&end=${to}` : undefined}
+                  actions={<CompareCheckbox item={item} compare={compare} />}
+                />
               ))}
             </div>
             <Pagination page={data.page} pages={data.pages} onChange={(p) => { update({ page: p > 1 ? String(p) : '' }); window.scrollTo({ top: 0 }); }} />
           </>
         )
       )}
+
+      <CompareBar compare={compare} from={from} to={to} />
     </div>
   );
 }

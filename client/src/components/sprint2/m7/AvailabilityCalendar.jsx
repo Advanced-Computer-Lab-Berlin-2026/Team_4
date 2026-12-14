@@ -4,7 +4,7 @@
 // Accessible: real table/buttons, arrow-key navigation, state in text (aria-label + legend), not colour only.
 // Sprint 3 Feature 1: when the selection clashes, NextDates offers later ranges of the same length.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getAvailability } from '../../../api/catalog.api';
+import { getBlockedIntervals, MAX_AVAILABILITY_WINDOW_DAYS } from './availabilityWindows';
 import { getErrorMessage } from '../../../api/axios';
 import Alert from '../../common/Alert';
 import Spinner from '../../common/Spinner';
@@ -31,7 +31,7 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
   const [recheck, setRecheck] = useState(0); // bumped when a suggested range is chosen, to reload before Reserve shows
   const dataRef = useRef(null);
   const gridRef = useRef(null);
-  const keyNav = useRef(false);
+  const shouldFocusDay = useRef(false);
   const refreshKey = `${outerKey}:${recheck}`;
 
   const first = monthFirst(month);
@@ -46,7 +46,14 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
     let to = nextFirst;
     if (start && start < from) from = start;
     if (end && end > to) to = end;
-    if (daysBetween(from, to) > 399) { from = first; to = nextFirst; }
+    // Keep checking a supported selection when its start or return month adds extra days.
+    // If a remote month or an oversized selection stretches the window, load only that month.
+    const selectionTouchesMonth = start && end && daysBetween(start, end) <= MAX_AVAILABILITY_WINDOW_DAYS
+      && start < nextFirst && end >= first;
+    if (daysBetween(from, to) > MAX_AVAILABILITY_WINDOW_DAYS && !selectionTouchesMonth) {
+      from = first;
+      to = nextFirst;
+    }
 
     const have = dataRef.current;
     if (have?.itemId === itemId && have.refreshKey === refreshKey && have.from <= from && have.to >= to) {
@@ -56,10 +63,10 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
 
     let ignore = false;
     setError('');
-    getAvailability(itemId, { from, to })
-      .then((d) => {
+    getBlockedIntervals(itemId, from, to)
+      .then((booked) => {
         if (ignore) return;
-        const next = { itemId, from, to, booked: d.booked || [], refreshKey };
+        const next = { itemId, from, to, booked, refreshKey };
         dataRef.current = next;
         setData(next);
       })
@@ -89,8 +96,8 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
   useEffect(() => { onAvailabilityChange?.(available); }, [available, onAvailabilityChange]);
 
   useEffect(() => {
-    if (!keyNav.current) return;
-    keyNav.current = false;
+    if (!shouldFocusDay.current) return;
+    shouldFocusDay.current = false;
     gridRef.current?.querySelector(`[data-day="${focusDay}"]`)?.focus();
   }, [focusDay, month]);
 
@@ -102,6 +109,7 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
 
   // A suggested range: show its month, select it, and check availability again before Reserve is offered.
   const chooseSuggestion = (range) => {
+    shouldFocusDay.current = true;
     setMonth(dayToMonth(range.start));
     setFocusDay(range.start);
     setRecheck((k) => k + 1);
@@ -114,7 +122,7 @@ export default function AvailabilityCalendar({ itemId, value, onChange, onAvaila
     e.preventDefault();
     const next = addDays(day, delta);
     if (next < today || next > lastDay) return;
-    keyNav.current = true;
+    shouldFocusDay.current = true;
     setFocusDay(next);
     const m = dayToMonth(next);
     if (m.y !== month.y || m.m !== month.m) setMonth(m);

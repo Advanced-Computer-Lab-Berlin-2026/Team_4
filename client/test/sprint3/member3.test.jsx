@@ -1,14 +1,17 @@
 // Sprint 3 Feature 1 - Next available dates (Member 3). Run from client/:
 //   npx vitest run --environment jsdom test/sprint3/member3.test.jsx
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AvailabilityCalendar from '../../src/components/sprint2/m7/AvailabilityCalendar';
 import NextDates, { findNextOpenings } from '../../src/components/sprint2/m7/NextDates';
 import { getAvailability } from '../../src/api/catalog.api';
+import { addDays, daysBetween } from '../../src/components/sprint2/m7/dateUtils';
 
 vi.mock('../../src/api/catalog.api', () => ({ getAvailability: vi.fn() }));
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+beforeEach(() => { vi.setSystemTime(new Date('2030-12-01T12:00:00Z')); });
+afterEach(() => { cleanup(); vi.resetAllMocks(); vi.useRealTimers(); });
 
 const deferred = () => {
   let resolve;
@@ -141,5 +144,62 @@ describe('AvailabilityCalendar with next dates', () => {
     rerender(<AvailabilityCalendar itemId="sander" {...props} />);
     expect(screen.queryAllByRole('button', { name: /^Use / })).toHaveLength(0);
     expect(screen.queryByText(/Next openings/)).toBeNull();
+  });
+});
+
+describe('Next available date boundaries', () => {
+  function mockAvailability(blocks) {
+    getAvailability.mockImplementation(async (_itemId, { from, to }) => {
+      if (daysBetween(from, to) > 400) throw new Error('Availability window exceeds 400 days');
+      return { booked: blocks.filter((b) => b.start < to && b.end > from) };
+    });
+  }
+
+  it('only offers pickups within the next year, including the last allowed day', async () => {
+    mockAvailability([{ start: '2031-11-30', end: '2031-12-01', type: 'held' }]);
+    render(<NextDates itemId="drill" start="2031-11-30" end="2031-12-02" />);
+    const buttons = await screen.findAllByRole('button', { name: /^Use / });
+    expect(buttons.map((button) => button.textContent)).toEqual(['1 Dec 2031 to 3 Dec 2031']);
+  });
+
+  it('checks both parts of a long search window for blocks', async () => {
+    const start = '2030-12-01';
+    const end = addDays(start, 390);
+    const boundary = addDays(start, 400);
+    mockAvailability([
+      { start, end: addDays(start, 11), type: 'booked' },
+      { start: boundary, end: addDays(boundary, 1), type: 'held' },
+    ]);
+    render(<NextDates itemId="drill" start={start} end={end} />);
+    expect(await screen.findByText(/No free 390 days/)).toBeTruthy();
+    expect(getAvailability.mock.calls).toEqual([
+      ['drill', { from: start, to: boundary }],
+      ['drill', { from: boundary, to: addDays(end, 14) }],
+    ]);
+  });
+
+  it('moves focus into the calendar and rechecks the full suggested range', async () => {
+    const start = '2030-12-01';
+    const end = addDays(start, 390);
+    const pickup = addDays(start, 11);
+    mockAvailability([{ start, end: pickup, type: 'booked' }]);
+    const onAvailabilityChange = vi.fn();
+
+    function CalendarWithSelection() {
+      const [range, setRange] = useState({ start, end });
+      return <AvailabilityCalendar itemId="drill" value={range} onChange={setRange}
+        onAvailabilityChange={onAvailabilityChange} />;
+    }
+
+    render(<CalendarWithSelection />);
+    const [first] = await screen.findAllByRole('button', { name: /^Use / });
+    first.focus();
+    fireEvent.click(first);
+    expect(document.activeElement.dataset.day).toBe(pickup);
+    await waitFor(() => expect(onAvailabilityChange).toHaveBeenLastCalledWith(true));
+    expect(getAvailability).toHaveBeenCalledWith('drill', {
+      from: addDays(start, 400),
+      to: addDays(pickup, 390),
+    });
   });
 });

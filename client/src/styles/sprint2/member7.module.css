@@ -44,8 +44,8 @@
 .nextDates { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--border); }
 .nextDates h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .nextDatesList { display: grid; gap: .5rem; list-style: none; margin: 0; padding: 0; }
-.nextDatesList .btn { width: 100%; }
+.nextDatesList :global(.btn) { width: 100%; }
 @media (min-width: 640px) {
   .nextDatesList { display: flex; flex-wrap: wrap; }
-  .nextDatesList .btn { width: auto; }
+  .nextDatesList :global(.btn) { width: auto; }
 }

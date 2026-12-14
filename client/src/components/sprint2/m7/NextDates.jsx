@@ -3,7 +3,8 @@
 // Props: { itemId, start, end, maxBorrowDays?, onChoose({ start, end }) }
 // The original selection stays untouched until the borrower picks a suggestion.
 import { useEffect, useState } from 'react';
-import { getAvailability } from '../../../api/catalog.api';
+import { getBlockedIntervals } from './availabilityWindows';
+import { HORIZON_DAYS } from '../m5/borrowDates';
 import styles from '../../../styles/sprint2/member7.module.css';
 import { addDays, daysBetween, formatDay, todayDay } from './dateUtils';
 
@@ -19,8 +20,9 @@ export function findNextOpenings(blocks, start, end, { windowEnd, count = MAX_SU
   const length = daysBetween(start, end);
   if (!(length > 0)) return [];
   const limit = windowEnd || addDays(end, SEARCH_DAYS_AFTER_RETURN);
+  const latestPickup = addDays(today, HORIZON_DAYS);
   const found = [];
-  for (let s = addDays(start, 1); found.length < count; s = addDays(s, 1)) {
+  for (let s = addDays(start, 1); s <= latestPickup && found.length < count; s = addDays(s, 1)) {
     const e = addDays(s, length);
     if (e > limit) break;
     if (s < today) continue;
@@ -36,22 +38,27 @@ export default function NextDates({ itemId, start, end, maxBorrowDays, onChoose 
   const [result, setResult] = useState(null); // { key, status: 'ready' | 'error', openings }
   const length = start && end ? daysBetween(start, end) : 0;
   const tooLong = Number.isInteger(maxBorrowDays) && maxBorrowDays > 0 && length > maxBorrowDays;
-  const key = `${itemId}|${start}|${end}`;
+  const today = todayDay();
+  const noLaterPickup = start >= addDays(today, HORIZON_DAYS);
+  const canSearch = Boolean(itemId && length > 0 && !tooLong && !noLaterPickup);
+  const key = `${itemId}|${start}|${end}|${today}`;
 
   useEffect(() => {
-    if (!itemId || !(length > 0) || tooLong) return undefined;
+    if (!canSearch) return undefined;
     let ignore = false; // drop stale responses
     const windowEnd = addDays(end, SEARCH_DAYS_AFTER_RETURN);
-    getAvailability(itemId, { from: start, to: windowEnd })
-      .then((d) => {
-        if (!ignore) setResult({ key, status: 'ready', openings: findNextOpenings(d.booked || [], start, end, { windowEnd }) });
+    getBlockedIntervals(itemId, start, windowEnd)
+      .then((blocks) => {
+        if (!ignore) {
+          setResult({ key, status: 'ready', openings: findNextOpenings(blocks, start, end, { windowEnd, today }) });
+        }
       })
       .catch(() => { if (!ignore) setResult({ key, status: 'error', openings: [] }); });
     return () => { ignore = true; };
-  }, [itemId, start, end, length, tooLong, key]);
+  }, [itemId, start, end, canSearch, key, today]);
 
   if (!(length > 0)) return null;
-  const current = result?.key === key ? result : null;
+  const current = canSearch && result?.key === key ? result : null;
   const days = `${length} day${length === 1 ? '' : 's'}`;
 
   return (
@@ -63,7 +70,10 @@ export default function NextDates({ itemId, start, end, maxBorrowDays, onChoose 
           later dates to suggest for this trip. Choose a shorter range on the calendar.
         </p>
       )}
-      {!tooLong && !current && <p className="muted" role="status">Looking for later dates...</p>}
+      {!tooLong && noLaterPickup && (
+        <p className="muted" role="status">There are no later pickup dates within the next year.</p>
+      )}
+      {canSearch && !current && <p className="muted" role="status">Looking for later dates...</p>}
       {current?.status === 'error' && (
         <p className="muted" role="status">Later dates could not be checked right now. Try the calendar, the waitlist or similar tools.</p>
       )}
